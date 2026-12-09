@@ -1,0 +1,49 @@
+#!/bin/bash
+
+show_help() {
+    echo "Usage: $0 [OPTION]"
+    echo "Options:"
+    echo "  --all     Display the IP addresses and symbolic names of all hosts in the current subnet"
+    echo "  --target  Display a list of open system TCP ports"
+}
+
+scan_subnet() {
+    echo "=== Active hosts in the current subnet ==="
+    if command -v nmap >/dev/null 2>&1; then
+        SUBNET=$(ip -o -f inet addr show 2>/dev/null | awk '/scope global/ {print $4; exit}')
+        [ -z "$SUBNET" ] && SUBNET="192.168.1.0/24"
+        nmap -sn "$SUBNET" | awk '/Nmap scan report for/ {print $5, $6}'
+    else
+        arp -a | awk '{print $2, $1}' | tr -d '()'
+    fi
+}
+
+scan_ports() {
+    echo "=== Open system TCP ports ==="
+    if command -v ss >/dev/null 2>&1; then
+        ss -tln
+    elif command -v netstat >/dev/null 2>&1; then
+        netstat -an -p tcp | grep LISTEN
+    else
+        echo "Neither ss nor netstat found."
+    fi
+}
+
+if [ $# -eq 0 ]; then
+    show_help
+    exit 0
+fi
+
+case "$1" in
+    --all)
+        scan_subnet
+        ;;
+    --target)
+        scan_ports
+        ;;
+    *)
+        echo "Unknown parameter: $1"
+        show_help
+        exit 1
+        ;;
+esac
