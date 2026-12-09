@@ -1,0 +1,32 @@
+#!/bin/bash
+
+LOG_FILE="${1:-apache_logs.txt}"
+
+if [ ! -f "$LOG_FILE" ]; then
+    echo "Error: Log file '$LOG_FILE' not found!"
+    echo "Usage: $0 <path_to_apache_log>"
+    exit 1
+fi
+
+echo "1. IP from which there were the most requests:"
+awk '{print $1}' "$LOG_FILE" | sort | uniq -c | sort -nr | head -n 1 | awk '{print "   IP: " $2 " (" $1 " requests)"}'
+
+echo ""
+echo "2. Most requested page:"
+awk '{print $7}' "$LOG_FILE" | sort | uniq -c | sort -nr | head -n 1 | awk '{print "   Page: " $2 " (" $1 " requests)"}'
+
+echo ""
+echo "3. Number of requests from each IP (Top 10):"
+awk '{print $1}' "$LOG_FILE" | sort | uniq -c | sort -nr | head -n 10 | awk '{printf "   %-16s %s\n", $2, $1}'
+
+echo ""
+echo "4. Non-existent pages clients were referred to (HTTP 404 or /error404):"
+awk '$9 == 404 || $7 ~ /error404/ {print $7}' "$LOG_FILE" | sort | uniq -c | sort -nr | awk '{print "   " $2 " (" $1 " times)"}'
+
+echo ""
+echo "5. Time (hour) when the site got the most requests:"
+awk -F'[:[]' '{print $2 ":" $3 ":00 - " $3 ":59"}' "$LOG_FILE" | sort | uniq -c | sort -nr | head -n 1 | awk '{print "   " $2 " " $3 " " $4 " (" $1 " requests)"}'
+
+echo ""
+echo "6. Search bots that accessed the site (UA + IP):"
+awk -F'"' '$6 ~ /[Bb]ot|[Ss]pider|[Cc]rawl|Mediapartners/ {split($1, a, " "); print a[1] "  -->  " $6}' "$LOG_FILE" | sort -u
